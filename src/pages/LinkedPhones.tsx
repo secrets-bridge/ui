@@ -9,7 +9,7 @@
  *   3. the phone collects its session and appears in the list.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -18,6 +18,7 @@ import {
   devicesKey,
   pairingLink,
   type LinkedDevice,
+  type PairingStart,
   useCancelPairing,
   useConfirmPairing,
   useLinkedDevices,
@@ -35,9 +36,15 @@ import { formatExact } from '../lib/time';
 export function LinkedPhones() {
   const list = useLinkedDevices();
   const devices = list.data ?? [];
-  const [linking, setLinking] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<LinkedDevice | null>(null);
   const remove = useRemoveDevice();
+  // Started from the page, not inside the drawer: when the account has
+  // no factor or a stale one, the step-up prompt opens over the page.
+  const start = useStartPairing();
+  const begin = () => {
+    start.reset();
+    start.mutate();
+  };
 
   const columns: Column<LinkedDevice>[] = [
     { key: 'name', header: 'Phone', render: (d) => <span className="text-ink">{d.name}</span> },
@@ -66,11 +73,22 @@ export function LinkedPhones() {
           </h2>
           <p className="text-muted">Sign in to the Secrets Bridge app by scanning a code. No password on the phone.</p>
         </div>
-        <Button variant="secondary" onClick={() => setLinking(true)}>
-          Link a phone…
+        <Button variant="secondary" onClick={begin} disabled={start.isPending} aria-busy={start.isPending}>
+          {start.isPending ? 'Preparing…' : 'Link a phone…'}
         </Button>
       </div>
 
+      {start.isError && (
+        <Banner
+          tone="error"
+          className="mb-4"
+          title={publicUrlMissing(start.error) ? "This install's public address isn't set." : "Couldn't start linking."}
+        >
+          {publicUrlMissing(start.error)
+            ? 'An admin sets it under Platform settings. The phone needs it to reach the server.'
+            : errText(start.error)}
+        </Banner>
+      )}
       {list.isError && (
         <Banner tone="error" title="Couldn't load your phones.">
           {errText(list.error)}
@@ -81,7 +99,13 @@ export function LinkedPhones() {
         <DataTable label="Linked phones" columns={columns} rows={devices} rowKey={(d) => d.id} minWidth={560} />
       )}
 
-      {linking && <LinkPhoneDrawer onClose={() => setLinking(false)} />}
+      {start.data && (
+        <LinkPhoneDrawer
+          started={start.data}
+          onRestart={begin}
+          onClose={() => start.reset()}
+        />
+      )}
 
       {removeTarget && (
         <ConfirmModal
@@ -105,38 +129,28 @@ export function LinkedPhones() {
   );
 }
 
-function LinkPhoneDrawer({ onClose }: { onClose: () => void }) {
+function LinkPhoneDrawer({
+  started,
+  onRestart,
+  onClose,
+}: {
+  started: PairingStart;
+  onRestart: () => void;
+  onClose: () => void;
+}) {
   const qc = useQueryClient();
-  const start = useStartPairing();
   const confirm = useConfirmPairing();
   const cancel = useCancelPairing();
-  const started = start.data;
-  const pairing = usePairing(started?.pairing_id);
+  const pairing = usePairing(started.pairing_id);
   const p = pairing.data;
   const done = p?.status === 'delivered';
-  const startedOnce = useRef(false);
-
-  const begin = () => {
-    confirm.reset();
-    start.reset();
-    start.mutate();
-  };
-
-  useEffect(() => {
-    if (startedOnce.current) return;
-    startedOnce.current = true;
-    start.mutate();
-    // Start once when the drawer opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     if (done) void qc.invalidateQueries({ queryKey: devicesKey.list });
   }, [done, qc]);
 
   const close = () => {
-    if (started && !done && !p?.expired) cancel.mutate(started.pairing_id);
-    start.reset();
+    if (!done && !p?.expired) cancel.mutate(started.pairing_id);
     onClose();
   };
 
@@ -159,7 +173,7 @@ function LinkPhoneDrawer({ onClose }: { onClose: () => void }) {
         <Button variant="secondary" onClick={close}>
           Cancel
         </Button>
-        <Button variant="primary" onClick={begin}>
+        <Button variant="primary" onClick={onRestart}>
           Start again
         </Button>
       </>
@@ -172,7 +186,7 @@ function LinkPhoneDrawer({ onClose }: { onClose: () => void }) {
         </Button>
         <Button
           variant="primary"
-          onClick={() => started && confirm.mutate(started.pairing_id)}
+          onClick={() => confirm.mutate(started.pairing_id)}
           disabled={confirm.isPending}
           aria-busy={confirm.isPending}
         >
@@ -184,16 +198,7 @@ function LinkPhoneDrawer({ onClose }: { onClose: () => void }) {
 
   return (
     <Drawer title="Link a phone" subtitle="Open the Secrets Bridge app and choose Scan to sign in." onClose={close} footer={footer}>
-      {start.isPending && <p className="text-muted">Preparing a code…</p>}
-      {start.isError && (
-        <Banner tone="error" title={publicUrlMissing(start.error) ? "This install's public address isn't set." : "Couldn't start linking."}>
-          {publicUrlMissing(start.error)
-            ? 'An admin sets it under Platform settings. The phone needs it to reach the server.'
-            : errText(start.error)}
-        </Banner>
-      )}
-
-      {started && !expired && (!p || p.status === 'pending') && (
+      {!expired && (!p || p.status === 'pending') && (
         <div className="flex flex-col gap-5">
           <div className="flex flex-col items-center gap-4 rounded-xl border border-border px-5 py-5">
             <div className="rounded-md bg-white p-3">
