@@ -41,6 +41,7 @@ import { Field, Select, Textarea } from '../ui/Field';
 import { Keys } from '../ui/Keys';
 import { PageHeader } from '../ui/PageHeader';
 import { ToneStatus } from '../ui/Status';
+import { TransportStatus } from '../ui/TransportStatus';
 import { useToast } from '../ui/toastContext';
 import { AgentStatusWord } from './agents/AgentStatusWord';
 import { EnrollAgentDrawer } from './agents/EnrollAgentDrawer';
@@ -121,6 +122,7 @@ export function Agents() {
           <span className="text-muted">Not registered</span>
         ),
     },
+    { key: 'transport', header: 'Transport', render: (a) => <TransportStatus transport={a.transport} /> },
   ];
 
   return (
@@ -297,6 +299,13 @@ function AgentDrawer({ agent: a, now, onClose }: { agent: AdminAgent; now: numbe
     ['Version', a.agent_version ? <span key="v" className="font-mono text-mono">{a.agent_version}</span> : '—'],
     ['Can run', a.capabilities?.length ? <Keys key="k" keys={a.capabilities} variant="chips" /> : '—'],
     ['Last heartbeat', a.last_seen_at ? `${formatAgo(a.last_seen_at, now)} · ${formatExact(a.last_seen_at, true)}` : 'Never'],
+    [
+      'Transport',
+      <span key="t">
+        <TransportStatus transport={a.transport} />
+        {a.transport && <span className="mt-0.5 block text-caption text-muted">Reported {formatExact(a.transport.reported_at, true)}, by the agent</span>}
+      </span>,
+    ],
     ['Enrolled', formatExact(a.created_at, true)],
   ];
   if (a.revoked_at) rows.push(['Revoked', formatExact(a.revoked_at, true)]);

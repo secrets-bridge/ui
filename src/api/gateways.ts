@@ -33,6 +33,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from './client';
+import type { TransportReport } from './types';
 import { useSensitiveMutation } from './sensitiveMutation';
 
 export type GatewayStatus = 'pending' | 'active' | 'stale' | 'disabled' | 'revoked';
@@ -92,6 +93,8 @@ export interface GatewayReplica {
   connectors: GatewayConnectorHealth[] | null;
   first_seen_at: string;
   last_seen_at: string;
+  /** The TLS the replica last reported for its connection to the control plane (api#359). */
+  transport?: TransportReport;
 }
 
 export interface GatewayTarget {
