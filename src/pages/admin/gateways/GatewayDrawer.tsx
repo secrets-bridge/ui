@@ -56,6 +56,7 @@ import { Drawer } from '../../../ui/Drawer';
 import { Field, Input } from '../../../ui/Field';
 import { ToneStatus } from '../../../ui/Status';
 import { useToast } from '../../../ui/toastContext';
+import { TransportStatus } from '../../../ui/TransportStatus';
 import { ApproveConnectorDialog } from './ApproveConnectorDialog';
 import { BindingDrawer } from './BindingDrawer';
 import { GatewayStatusWord } from './GatewayStatusWord';
@@ -296,6 +297,9 @@ function Replicas({ d }: { d: GatewayDetail }) {
                 {r.gateway_version ? ` · ${r.gateway_version}` : ''}
               </span>
             </p>
+            <div className="text-caption">
+              <TransportStatus transport={r.transport} />
+            </div>
             {!!r.connectors?.length && (
               <p className="text-caption text-muted">
                 {r.connectors.map((c) => `${c.connector_id}: ${c.status.replace(/_/g, ' ')}`).join(' · ')}

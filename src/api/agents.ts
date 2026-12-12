@@ -21,6 +21,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from './client';
+import type { TransportReport } from './types';
 import { useSensitiveMutation } from './sensitiveMutation';
 
 export type AgentStatus = 'enrolled' | 'active' | 'stale' | 'revoked' | 'disabled' | 'error';
@@ -46,6 +47,8 @@ export interface AdminAgent {
   public_key_version?: number;
   /** Always `x25519` today. A wire-encryption key, not a TLS certificate. */
   public_key_algorithm?: string;
+  /** The TLS the agent last reported for its connection to the control plane (api#359). */
+  transport?: TransportReport;
 }
 
 export const agentsKey = {

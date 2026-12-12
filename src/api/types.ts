@@ -7,6 +7,19 @@
  * present in JSON shapes the UI consumes.
  */
 
+/**
+ * The TLS an agent or a Gateway replica reported for its connection to
+ * the control plane (api#359). Self-reported, display only.
+ */
+export interface TransportReport {
+  /** "1.2", "1.3" or "unknown". */
+  tls_version: string;
+  /** IANA TLS Supported Groups name (X25519MLKEM768, x25519, ...) or "unknown". */
+  key_exchange: string;
+  post_quantum: boolean;
+  reported_at: string;
+}
+
 export interface Agent {
   id: string;
   name: string;
