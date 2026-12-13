@@ -21,7 +21,6 @@ import { Pending } from './pages/Pending';
 import { Overview } from './pages/Overview';
 import { Me } from './pages/Me';
 import { MFASettings } from './pages/MFASettings';
-import { MobileApp } from './pages/LinkedPhones';
 import { MyProjects } from './pages/MyProjects';
 import { ProjectEnv } from './pages/ProjectEnv';
 import { ProjectPolicies } from './pages/ProjectPolicies';
@@ -80,7 +79,7 @@ export function App() {
           <Route path="/audit" element={<Audit />} />
           <Route path="/me" element={<Me />} />
           <Route path="/me/mfa" element={<MFASettings />} />
-          <Route path="/me/phones" element={<MobileApp />} />
+          <Route path="/me/security" element={<Me />} />
           <Route path="/projects" element={<MyProjects />} />
           <Route path="/projects/:id/env/:env_id" element={<ProjectEnv />} />
           <Route path="/projects/policies" element={<ProjectPoliciesPicker />} />

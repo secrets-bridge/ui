@@ -1,7 +1,6 @@
 /**
- * /me/phones, Mobile app (api#353): what the app does, how to link it
- * by scanning a code, and the phones linked now. Reached from the
- * sidebar's account card and from the profile.
+ * Linked phones (api#353): link the mobile app by scanning a code, and
+ * remove a phone. A section of the profile's Security tab.
  *
  * The flow in the drawer:
  *   1. a QR code (and the same code as text) for the app to scan;
@@ -33,10 +32,10 @@ import { ConfirmModal } from '../ui/ConfirmModal';
 import { DataTable, type Column } from '../ui/DataTable';
 import { Drawer } from '../ui/Drawer';
 import { EmptyState } from '../ui/EmptyState';
-import { PageHeader } from '../ui/PageHeader';
+import { SectionHeader } from '../ui/SectionHeader';
 import { formatExact } from '../lib/time';
 
-export function MobileApp() {
+export function LinkedPhones() {
   const list = useLinkedDevices();
   const devices = list.data ?? [];
   const [removeTarget, setRemoveTarget] = useState<LinkedDevice | null>(null);
@@ -67,54 +66,18 @@ export function MobileApp() {
     },
   ];
 
-  const linkButton = (
-    <Button onClick={begin} disabled={start.isPending} aria-busy={start.isPending}>
-      {start.isPending ? 'Preparing…' : 'Link a phone…'}
-    </Button>
-  );
-
   return (
-    <>
-      <PageHeader
-        title="Mobile app"
-        description="Approve and reject requests from your phone. The app never shows, stores or copies a secret value."
-        actions={linkButton}
+    <section aria-labelledby="linked-phones" className="mt-10">
+      <SectionHeader
+        id="linked-phones"
+        title="Linked phones"
+        description="Approve and reject from the Secrets Bridge app. It never shows, stores or copies a secret value."
+        actions={
+          <Button variant="secondary" onClick={begin} disabled={start.isPending} aria-busy={start.isPending}>
+            {start.isPending ? 'Preparing…' : 'Link a phone…'}
+          </Button>
+        }
       />
-
-      <div className="mb-8 grid grid-cols-1 gap-4 min-[900px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section aria-labelledby="how-to-link" className="rounded-xl border border-border bg-surface">
-          <h2 id="how-to-link" className="border-b border-rule px-5 py-3.5 text-block-heading text-ink">
-            Link a phone in three steps
-          </h2>
-          <ol className="m-0 grid list-none grid-cols-1 gap-0 p-0 min-[700px]:grid-cols-3">
-            {STEPS.map(([title, body], i) => (
-              <li key={title} className="border-rule px-5 py-4 max-[699px]:border-b max-[699px]:last:border-0 min-[700px]:border-r min-[700px]:last:border-0">
-                <span className="font-mono text-mono-small text-muted">{String(i + 1).padStart(2, '0')}</span>
-                <p className="mt-1 font-semibold text-ink">{title}</p>
-                <p className="mt-1 text-caption text-muted">{body}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section aria-labelledby="app-can" className="rounded-xl border border-border bg-surface">
-          <h2 id="app-can" className="border-b border-rule px-5 py-3.5 text-block-heading text-ink">
-            What the app can do
-          </h2>
-          <dl className="m-0 grid grid-cols-[64px_minmax(0,1fr)] gap-x-3 gap-y-2.5 px-5 py-4 text-caption">
-            <dt className="text-muted">Can</dt>
-            <dd className="m-0 text-ink">See what waits on your vote, read request details, approve and reject with your authenticator code.</dd>
-            <dt className="text-muted">Can't</dt>
-            <dd className="m-0 text-ink">Reveal or copy a value, ask for access, add a second factor or change any setting. Those stay here.</dd>
-          </dl>
-        </section>
-      </div>
-
-      <section aria-labelledby="linked-phones">
-        <h2 id="linked-phones" className="mb-3 text-block-heading text-ink">
-          Linked phones
-          {devices.length > 0 && <span className="ml-2 font-mono text-mono-small font-normal text-muted">{devices.length}</span>}
-        </h2>
         {start.isError && (
           <Banner
             tone="error"
@@ -133,7 +96,8 @@ export function MobileApp() {
         )}
         {list.data && devices.length === 0 && (
           <EmptyState title="No phones linked">
-            Use Link a phone, above. Signing out on the phone, or removing it here, ends its session.
+            Click Link a phone, then scan the code with the app. Signing out on the phone, or removing it here, ends its
+            session.
           </EmptyState>
         )}
         {devices.length > 0 && (
@@ -166,16 +130,9 @@ export function MobileApp() {
             }}
           />
         )}
-      </section>
-    </>
+    </section>
   );
 }
-
-const STEPS: [string, string][] = [
-  ['Install the app', 'Secrets Bridge for Android or iOS, on the phone you approve from.'],
-  ['Scan the code', 'Click Link a phone, then in the app tap Scan QR code and point it at this screen.'],
-  ['Match and link', 'Check that both screens show the same 4 digits, then link. The code lasts 2 minutes.'],
-];
 
 function LinkPhoneDrawer({
   started,

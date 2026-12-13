@@ -51,11 +51,17 @@ import { Banner } from '../ui/Banner';
 import { DataTable, type Column } from '../ui/DataTable';
 import { EmptyState } from '../ui/EmptyState';
 import { PageHeader } from '../ui/PageHeader';
+import { SectionHeader } from '../ui/SectionHeader';
 import { formatExact } from '../lib/time';
 
 type EnrollMode = 'totp' | 'webauthn' | null;
 
-export function MFASettings() {
+/**
+ * `embedded` renders it as a section of the profile's Security tab;
+ * /me/mfa still shows it as its own page (the login gate sends people
+ * there, ui#171).
+ */
+export function MFASettings({ embedded = false }: { embedded?: boolean }) {
   const list = useMFAFactors();
   const factors = list.data ?? [];
   // Sent here because a page wouldn't load without a second factor
@@ -92,27 +98,29 @@ export function MFASettings() {
     },
   ];
 
+  const actions = (
+    <>
+      <Button
+        variant="secondary"
+        onClick={() => setEnrollMode('webauthn')}
+        disabled={!supportsWebAuthn}
+        title={supportsWebAuthn ? undefined : 'Security keys need HTTPS (or localhost) and a browser that supports WebAuthn.'}
+      >
+        Add security key…
+      </Button>
+      <Button variant="primary" onClick={() => setEnrollMode('totp')}>
+        Add authenticator app…
+      </Button>
+    </>
+  );
+
   return (
-    <div>
-      <PageHeader
-        title="Second factor"
-        description="Approving, rejecting and revealing ask for a second factor. Add an authenticator app, a security key or a passkey."
-        actions={
-          <>
-            <Button
-              variant="secondary"
-              onClick={() => setEnrollMode('webauthn')}
-              disabled={!supportsWebAuthn}
-              title={supportsWebAuthn ? undefined : 'Security keys need HTTPS (or localhost) and a browser that supports WebAuthn.'}
-            >
-              Add security key…
-            </Button>
-            <Button variant="primary" onClick={() => setEnrollMode('totp')}>
-              Add authenticator app…
-            </Button>
-          </>
-        }
-      />
+    <section aria-labelledby={embedded ? 'second-factor' : undefined}>
+      {embedded ? (
+        <SectionHeader id="second-factor" title="Second factor" description={MFA_DESCRIPTION} actions={actions} />
+      ) : (
+        <PageHeader title="Second factor" description={MFA_DESCRIPTION} actions={actions} />
+      )}
 
       {required && list.data && factors.length === 0 && (
         <Banner title="Add a second factor to continue." className="mb-4">
@@ -179,7 +187,7 @@ export function MFASettings() {
           }}
         />
       )}
-    </div>
+    </section>
   );
 }
 
@@ -188,3 +196,6 @@ function stringifyError(e: unknown): string {
   if (e instanceof Error) return e.message;
   return String(e);
 }
+
+const MFA_DESCRIPTION =
+  'Approving, rejecting and revealing ask for a second factor. Add an authenticator app, a security key or a passkey.';

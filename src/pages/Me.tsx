@@ -1,11 +1,10 @@
 /**
- * /me — the signed-in person's profile: who they are, their second
- * factor, the projects and environments they can work in, their direct
+ * /me — the signed-in person's profile. Overview: who they are, the projects and environments they can work in, their direct
  * teams and their permissions. Read from AuthContext (/users/me).
  */
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { logoUrl } from '../api/logos';
 import {
@@ -27,9 +26,14 @@ import { useToast } from '../ui/toastContext';
 import { EntityMark } from '../ui/EntityMark';
 import { EnvTag } from '../ui/EnvTag';
 import { PageHeader } from '../ui/PageHeader';
+import { TabPanel, Tabs } from '../ui/Tabs';
+import { LinkedPhones } from './LinkedPhones';
+import { MFASettings } from './MFASettings';
 
 export function Me() {
   const { identity, me, meStatus } = useAuth();
+  const navigate = useNavigate();
+  const tab = useLocation().pathname === '/me/security' ? 'security' : 'overview';
 
   if (!identity) {
     return (
@@ -56,139 +60,127 @@ export function Me() {
         title="Profile"
         description="Who you are, where you can work and what you can do here."
       />
-      {meStatus === 'error' && (
-        <Banner tone="error" title="Couldn't load your profile." className="mb-6">
-          Try signing out and back in.
-        </Banner>
-      )}
+      <div className="mb-6">
+        <Tabs
+          tabs={TABS}
+          value={tab}
+          onChange={(id) => navigate(id === 'security' ? '/me/security' : '/me')}
+          label="Profile sections"
+          idPrefix="profile"
+        />
+      </div>
+      {tab === 'security' ? (
+        <TabPanel idPrefix="profile" value="security">
+          <MFASettings embedded />
+          <LinkedPhones />
+        </TabPanel>
+      ) : (
+        <TabPanel idPrefix="profile" value="overview">
+          {meStatus === 'error' && (
+            <Banner tone="error" title="Couldn't load your profile." className="mb-6">
+              Try signing out and back in.
+            </Banner>
+          )}
 
-      <div className="grid grid-cols-1 gap-6 min-[1100px]:grid-cols-2">
-        <Panel title="You">
-          <Rows
-            rows={[
-              ['Name', identity.display_name],
-              ['Email', identity.email],
-              ['User id', <span key="id" className="break-all font-mono text-mono">{identity.id}</span>],
-            ]}
-          />
-        </Panel>
+          <div className="grid grid-cols-1 gap-6 min-[1100px]:grid-cols-2">
+            <Panel title="You">
+              <Rows
+                rows={[
+                  ['Name', identity.display_name],
+                  ['Email', identity.email],
+                  ['User id', <span key="id" className="break-all font-mono text-mono">{identity.id}</span>],
+                ]}
+              />
+            </Panel>
 
-        <Panel title="Second factor">
-          <div className="px-5 py-4">
-            <p className="text-body">
-              {identity.mfa_enrolled
-                ? 'You have a second factor. Approving, rejecting and revealing ask for it.'
-                : "You haven't added a second factor yet. You need one to approve, reject or reveal."}
-            </p>
-            <Link
-              to="/me/mfa"
-              className={
-                'mt-3 inline-flex h-(--control-md) items-center rounded-md border px-3 text-ui font-medium max-md:h-(--control-touch) ' +
-                (identity.mfa_enrolled
-                  ? 'border-edge bg-surface text-ink hover:bg-hover'
-                  : 'border-accent-edge bg-accent font-semibold text-on-accent hover:bg-accent-hover')
-              }
-            >
-              {identity.mfa_enrolled ? 'Manage factors' : 'Add a second factor'}
-            </Link>
-          </div>
-        </Panel>
+            <GooglePanel />
 
-        <Panel title="Mobile app">
-          <div className="px-5 py-4">
-            <p className="text-body">
-              Approve and reject from your phone. Sign in by scanning a code; the app never shows a secret value.
-            </p>
-            <Link
-              to="/me/phones"
-              className="mt-3 inline-flex h-(--control-md) items-center rounded-md border border-edge bg-surface px-3 text-ui font-medium text-ink hover:bg-hover max-md:h-(--control-touch)"
-            >
-              Link a phone
-            </Link>
-          </div>
-        </Panel>
+            <Panel title="Projects you can work in" count={projects.length}>
+              {projects.length === 0 ? (
+                <p className="px-5 py-4 text-muted">No project access yet. Ask an administrator for access.</p>
+              ) : (
+                <ul className="m-0 list-none p-0">
+                  {projects.map((p) => (
+                    <li key={p.id} className="border-t border-rule px-5 py-3 first:border-t-0">
+                      <p className="flex items-center gap-2 text-body font-medium text-ink">
+                        <EntityMark name={p.name} src={logoUrl('project', p.id, p.logo_version)} />
+                        {p.name}
+                        {p.status === 'archived' && <span className="text-caption font-normal text-muted">archived</span>}
+                      </p>
+                      {(p.environments ?? []).length > 0 && (
+                        <p className="mt-1 flex flex-wrap gap-1.5">
+                          {(p.environments ?? []).map((e) => (
+                            <Link key={e.id} to={`/projects/${p.id}/env/${e.id}`} className="hover:underline" title={`Open ${p.name} · ${e.name}`}>
+                              <EnvTag kind={e.kind}>{e.name}</EnvTag>
+                            </Link>
+                          ))}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="border-t border-rule px-5 py-3 text-caption text-muted">
+                Projects granted to you directly, and projects under any team your role covers.
+              </p>
+            </Panel>
 
-        <GooglePanel />
+            <Panel title="Teams" count={teams.length}>
+              {teams.length === 0 ? (
+                <p className="px-5 py-4 text-muted">You aren't a direct member of any team.</p>
+              ) : (
+                <ul className="m-0 list-none p-0">
+                  {teams.map((t) => (
+                    <li key={t.id} className="border-t border-rule px-5 py-3 first:border-t-0">
+                      <p className="flex items-center gap-2 text-body font-medium text-ink">
+                        <EntityMark name={t.name} kind="team" src={logoUrl('team', t.id, t.logo_version)} />
+                        {t.name}
+                        {t.status === 'archived' && <span className="text-caption font-normal text-muted">archived</span>}
+                      </p>
+                      {t.parent_team_id && teamName(t.parent_team_id) && (
+                        <p className="text-caption text-muted">Part of {teamName(t.parent_team_id)}</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="border-t border-rule px-5 py-3 text-caption text-muted">
+                Direct memberships only. Access through a parent team comes from team-scoped grants.
+              </p>
+            </Panel>
 
-        <Panel title="Projects you can work in" count={projects.length}>
-          {projects.length === 0 ? (
-            <p className="px-5 py-4 text-muted">No project access yet. Ask an administrator for access.</p>
-          ) : (
-            <ul className="m-0 list-none p-0">
-              {projects.map((p) => (
-                <li key={p.id} className="border-t border-rule px-5 py-3 first:border-t-0">
-                  <p className="flex items-center gap-2 text-body font-medium text-ink">
-                    <EntityMark name={p.name} src={logoUrl('project', p.id, p.logo_version)} />
-                    {p.name}
-                    {p.status === 'archived' && <span className="text-caption font-normal text-muted">archived</span>}
-                  </p>
-                  {(p.environments ?? []).length > 0 && (
-                    <p className="mt-1 flex flex-wrap gap-1.5">
-                      {(p.environments ?? []).map((e) => (
-                        <Link key={e.id} to={`/projects/${p.id}/env/${e.id}`} className="hover:underline" title={`Open ${p.name} · ${e.name}`}>
-                          <EnvTag kind={e.kind}>{e.name}</EnvTag>
-                        </Link>
+            <div className="min-[1100px]:col-span-2">
+              <Panel title="Permissions" count={identity.permissions.length}>
+                <div className="px-5 py-4">
+                  {identity.permissions.length === 0 ? (
+                    <p className="text-muted">{meStatus === 'loading' ? 'Loading…' : 'No permissions on this account yet.'}</p>
+                  ) : (
+                    <p className="flex flex-wrap gap-1.5">
+                      {[...identity.permissions].sort().map((p) => (
+                        <span key={p} className="inline-flex h-[22px] items-center rounded-sm border border-border bg-raised px-[7px] font-mono text-[12px]">
+                          {p}
+                        </span>
                       ))}
                     </p>
                   )}
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="border-t border-rule px-5 py-3 text-caption text-muted">
-            Projects granted to you directly, and projects under any team your role covers.
-          </p>
-        </Panel>
-
-        <Panel title="Teams" count={teams.length}>
-          {teams.length === 0 ? (
-            <p className="px-5 py-4 text-muted">You aren't a direct member of any team.</p>
-          ) : (
-            <ul className="m-0 list-none p-0">
-              {teams.map((t) => (
-                <li key={t.id} className="border-t border-rule px-5 py-3 first:border-t-0">
-                  <p className="flex items-center gap-2 text-body font-medium text-ink">
-                    <EntityMark name={t.name} kind="team" src={logoUrl('team', t.id, t.logo_version)} />
-                    {t.name}
-                    {t.status === 'archived' && <span className="text-caption font-normal text-muted">archived</span>}
+                  <p className="mt-3 text-caption text-muted">
+                    The sidebar and buttons follow this list. The api still checks every action, and a permission may only
+                    apply to some projects.
                   </p>
-                  {t.parent_team_id && teamName(t.parent_team_id) && (
-                    <p className="text-caption text-muted">Part of {teamName(t.parent_team_id)}</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="border-t border-rule px-5 py-3 text-caption text-muted">
-            Direct memberships only. Access through a parent team comes from team-scoped grants.
-          </p>
-        </Panel>
-
-        <div className="min-[1100px]:col-span-2">
-          <Panel title="Permissions" count={identity.permissions.length}>
-            <div className="px-5 py-4">
-              {identity.permissions.length === 0 ? (
-                <p className="text-muted">{meStatus === 'loading' ? 'Loading…' : 'No permissions on this account yet.'}</p>
-              ) : (
-                <p className="flex flex-wrap gap-1.5">
-                  {[...identity.permissions].sort().map((p) => (
-                    <span key={p} className="inline-flex h-[22px] items-center rounded-sm border border-border bg-raised px-[7px] font-mono text-[12px]">
-                      {p}
-                    </span>
-                  ))}
-                </p>
-              )}
-              <p className="mt-3 text-caption text-muted">
-                The sidebar and buttons follow this list. The api still checks every action, and a permission may only
-                apply to some projects.
-              </p>
+                </div>
+              </Panel>
             </div>
-          </Panel>
-        </div>
-      </div>
+          </div>
+        </TabPanel>
+      )}
     </div>
   );
 }
+
+const TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'security', label: 'Security' },
+];
 
 /**
  * Connect Google to this account, so the owner can sign in with it

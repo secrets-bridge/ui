@@ -4,7 +4,6 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { roleLabelFor } from '../auth/roleLabel';
 import { useInboxCount } from '../api/crossTeam';
-import { useLinkedDevices } from '../api/devices';
 import { useMe } from '../api/me';
 import { useRequests } from '../api/requests';
 import { needsMyDecision } from '../lib/requestQueues';
@@ -30,7 +29,6 @@ import {
 } from '../ui/icons';
 import { Logo } from '../ui/Logo';
 import { ThemeToggle } from '../ui/ThemeToggle';
-import { ToneStatus } from '../ui/Status';
 import { useModalFocus } from '../ui/useModalFocus';
 import { VersionChip } from '../ui/VersionChip';
 import { NavItem } from './NavItem';
@@ -418,9 +416,9 @@ function NavGroup({ label, children }: { label: string; children: ReactNode }) {
 
 /**
  * Who is signed in, as one card at the foot of the sidebar: the person
- * (opens the profile) and the theme, account rows with their state on
- * the right, and sign out; the build below it. One inset and one border
- * for the whole block. Without a second factor, a nudge sits above it.
+ * (opens the profile, where Security holds the second factor and linked
+ * phones), the theme and sign out; the build below it. Without a second
+ * factor, a nudge sits above it.
  */
 function SidebarFooter({ onSignOut }: { onSignOut: () => void }) {
   const { identity } = useAuth();
@@ -429,7 +427,7 @@ function SidebarFooter({ onSignOut }: { onSignOut: () => void }) {
     <div className="flex flex-col gap-2.5 pt-2">
       {!identity.mfa_enrolled && (
         <Link
-          to="/me/mfa"
+          to="/me/security"
           className="w-full rounded-lg border border-accent-line bg-accent-soft px-2.5 py-2 text-left text-[13px] leading-[19px] text-ink hover:underline"
         >
           <span className="font-semibold">Add a second factor.</span> Approving and revealing need one.
@@ -446,15 +444,6 @@ function SidebarFooter({ onSignOut }: { onSignOut: () => void }) {
           <ThemeToggle />
         </div>
 
-        <ul className="m-0 list-none border-t border-rule p-1">
-          <FooterRow to="/me/mfa" label="Second factor">
-            <ToneStatus tone={identity.mfa_enrolled ? 'ok' : 'warn'}>{identity.mfa_enrolled ? 'On' : 'Off'}</ToneStatus>
-          </FooterRow>
-          <FooterRow to="/me/phones" label="Mobile app">
-            <PhonesCount />
-          </FooterRow>
-        </ul>
-
         <div className="border-t border-rule p-1">
           <button
             type="button"
@@ -470,34 +459,6 @@ function SidebarFooter({ onSignOut }: { onSignOut: () => void }) {
         <VersionChip />
       </div>
     </div>
-  );
-}
-
-/** Linked phones, as a count; nothing while loading or on error. */
-function PhonesCount() {
-  const { data } = useLinkedDevices();
-  if (!data) return null;
-  return data.length === 0 ? (
-    <span className="text-caption text-muted">None</span>
-  ) : (
-    <span className="font-mono text-mono-small text-muted">
-      {data.length} {data.length === 1 ? 'phone' : 'phones'}
-    </span>
-  );
-}
-
-/** A link row in the account card: label on the left, its state on the right. */
-function FooterRow({ to, label, children }: { to: string; label: string; children?: ReactNode }) {
-  return (
-    <li>
-      <Link
-        to={to}
-        className="flex min-h-8 items-center justify-between gap-2 rounded-md px-1.5 text-[13px] leading-[18px] text-ink hover:bg-hover max-md:min-h-(--control-touch)"
-      >
-        <span className="truncate">{label}</span>
-        {children}
-      </Link>
-    </li>
   );
 }
 
