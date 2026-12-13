@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { roleLabelFor } from '../auth/roleLabel';
 import { useInboxCount } from '../api/crossTeam';
+import { useLinkedDevices } from '../api/devices';
 import { useMe } from '../api/me';
 import { useRequests } from '../api/requests';
 import { needsMyDecision } from '../lib/requestQueues';
@@ -449,6 +450,9 @@ function SidebarFooter({ onSignOut }: { onSignOut: () => void }) {
           <FooterRow to="/me/mfa" label="Second factor">
             <ToneStatus tone={identity.mfa_enrolled ? 'ok' : 'warn'}>{identity.mfa_enrolled ? 'On' : 'Off'}</ToneStatus>
           </FooterRow>
+          <FooterRow to="/me/phones" label="Mobile app">
+            <PhonesCount />
+          </FooterRow>
         </ul>
 
         <div className="border-t border-rule p-1">
@@ -466,6 +470,19 @@ function SidebarFooter({ onSignOut }: { onSignOut: () => void }) {
         <VersionChip />
       </div>
     </div>
+  );
+}
+
+/** Linked phones, as a count; nothing while loading or on error. */
+function PhonesCount() {
+  const { data } = useLinkedDevices();
+  if (!data) return null;
+  return data.length === 0 ? (
+    <span className="text-caption text-muted">None</span>
+  ) : (
+    <span className="font-mono text-mono-small text-muted">
+      {data.length} {data.length === 1 ? 'phone' : 'phones'}
+    </span>
   );
 }
 

@@ -94,6 +94,20 @@ export function Me() {
           </div>
         </Panel>
 
+        <Panel title="Mobile app">
+          <div className="px-5 py-4">
+            <p className="text-body">
+              Approve and reject from your phone. Sign in by scanning a code; the app never shows a secret value.
+            </p>
+            <Link
+              to="/me/phones"
+              className="mt-3 inline-flex h-(--control-md) items-center rounded-md border border-edge bg-surface px-3 text-ui font-medium text-ink hover:bg-hover max-md:h-(--control-touch)"
+            >
+              Link a phone
+            </Link>
+          </div>
+        </Panel>
+
         <GooglePanel />
 
         <Panel title="Projects you can work in" count={projects.length}>

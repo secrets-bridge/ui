@@ -52,7 +52,6 @@ import { DataTable, type Column } from '../ui/DataTable';
 import { EmptyState } from '../ui/EmptyState';
 import { PageHeader } from '../ui/PageHeader';
 import { formatExact } from '../lib/time';
-import { LinkedPhones } from './LinkedPhones';
 
 type EnrollMode = 'totp' | 'webauthn' | null;
 
@@ -150,8 +149,6 @@ export function MFASettings() {
       {factors.length > 0 && (
         <DataTable label="Your second factors" columns={columns} rows={factors} rowKey={(f) => f.id} minWidth={560} />
       )}
-
-      <LinkedPhones />
 
       {enrollMode === 'totp' && (
         <TOTPEnrollDrawer onClose={() => setEnrollMode(null)} />
