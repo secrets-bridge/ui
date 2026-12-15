@@ -236,6 +236,40 @@ test("another team can't see that binding, or a project outside its teams", asyn
   await expect(page.getByText('payments-api')).toHaveCount(0);
 });
 
+test("a platform admin binds and removes a target from the project's Observation tab", async ({ browser }) => {
+  const page = await admin(browser);
+  await page.goto(`/admin/projects?project=${fx.project}`);
+  await page.getByRole('tab', { name: /^Observation/ }).click();
+  await expect(page).toHaveURL(/tab=observation/);
+
+  // The team's binding is listed, without a project picker or name.
+  const bindings = page.getByRole('region', { name: 'Bindings' });
+  await expect(bindings.getByRole('row').filter({ hasText: ENTRIES[1].target_id }).getByText('Active')).toBeVisible();
+  await expect(page.getByRole('tabpanel').getByLabel('Project', { exact: true })).toHaveCount(0);
+  // Nothing observes dev yet, so its bindings do nothing.
+  await expect(page.getByText('Observation is off in dev.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Bind target' }).click();
+  const picker = page.getByRole('dialog', { name: 'Choose a target' });
+  await expect(picker.getByText('payments-api')).toBeVisible();
+  // Only what this project can bind, even for a platform admin.
+  await expect(picker.getByText('orders-api')).toHaveCount(0);
+  await picker.getByRole('button', { name: 'Choose payments-api' }).click();
+
+  const drawer = page.getByRole('dialog', { name: 'Bind a target' });
+  await drawer.getByLabel('Environment').selectOption({ label: 'dev' });
+  await drawer.getByLabel('Secret', { exact: true }).selectOption({ index: 1 });
+  await drawer.getByRole('button', { name: 'Create binding' }).click();
+  await expect(drawer).toBeHidden();
+
+  const added = bindings.getByRole('row').filter({ hasText: ENTRIES[0].target_id });
+  await expect(added.getByText('Active')).toBeVisible();
+  await added.getByRole('button', { name: 'Delete…' }).click();
+  await page.getByRole('dialog', { name: 'Delete this binding?' }).getByRole('button', { name: 'Delete binding' }).click();
+  await expect(added).toHaveCount(0);
+  await expect(bindings.getByRole('row').filter({ hasText: ENTRIES[1].target_id })).toBeVisible();
+});
+
 test('a mapping change hides the target but the team still sees why its binding stopped', async ({ browser }) => {
   const page = await admin(browser);
   const mapped = await call(page, 'PUT', `/api/v1/admin/gateways/${gatewayId}/connectors/${connectorId}/project-teams`, {

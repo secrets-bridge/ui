@@ -40,7 +40,8 @@ function SecretCell({ binding }: { binding: GatewayBindingItem }) {
 interface Props {
   projects: Project[];
   projectId: string;
-  onProject: (id: string) => void;
+  /** Absent on a project's own page: the project is fixed, so it isn't offered or repeated. */
+  onProject?: (id: string) => void;
 }
 
 export function BindingsTab({ projects, projectId, onProject }: Props) {
@@ -66,7 +67,7 @@ export function BindingsTab({ projects, projectId, onProject }: Props) {
     const e = envById.get(b.environment_id);
     return (
       <span className="flex flex-wrap items-center gap-1.5">
-        {projectName.get(b.project_id) ?? 'Project'} <EnvTag kind={e?.kind}>{e?.name ?? 'environment'}</EnvTag>
+        {onProject && (projectName.get(b.project_id) ?? 'Project')} <EnvTag kind={e?.kind}>{e?.name ?? 'environment'}</EnvTag>
       </span>
     );
   };
@@ -132,18 +133,20 @@ export function BindingsTab({ projects, projectId, onProject }: Props) {
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Field id="bt-project" label="Project">
-          {(p) => (
-            <Select {...p} value={projectId} onChange={(e) => onProject(e.target.value)}>
-              <option value="">All projects</option>
-              {projects.map((pr) => (
-                <option key={pr.id} value={pr.id}>
-                  {pr.name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
+        {onProject && (
+          <Field id="bt-project" label="Project">
+            {(p) => (
+              <Select {...p} value={projectId} onChange={(e) => onProject(e.target.value)}>
+                <option value="">All projects</option>
+                {projects.map((pr) => (
+                  <option key={pr.id} value={pr.id}>
+                    {pr.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        )}
         <Field id="bt-state" label="State">
           {(p) => (
             <Select {...p} value={suspended ? 'suspended' : ''} onChange={(e) => setSuspended(e.target.value === 'suspended')}>
@@ -162,7 +165,11 @@ export function BindingsTab({ projects, projectId, onProject }: Props) {
       {list.isLoading && <p className="text-muted">Loading bindings…</p>}
       {list.isSuccess && items.length === 0 && (
         <EmptyState title={suspended ? 'Nothing is suspended.' : 'No bindings yet.'}>
-          {suspended ? 'Every binding you can see is active.' : 'Choose a project on the Targets tab, then bind a target to one of its environments.'}
+          {suspended
+            ? 'Every binding you can see is active.'
+            : onProject
+              ? 'Choose a project on the Targets tab, then bind a target to one of its environments.'
+              : 'Bind an Argo CD target to one of the environments here.'}
         </EmptyState>
       )}
       {items.length > 0 && (

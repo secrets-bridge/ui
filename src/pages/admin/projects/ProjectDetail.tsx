@@ -1,7 +1,8 @@
 /**
  * One project in the admin console (`/admin/projects?project=<id>`):
- * archive or restore it, manage its environments, and the secrets bound
- * to it (`?tab=secrets`).
+ * archive or restore it, manage its environments, the secrets bound to
+ * it (`?tab=secrets`), and the Argo CD targets that observe it
+ * (`?tab=observation`, for callers who can read bindings).
  *
  * Archive is a status flip, not a delete, so it happens at once and is
  * undone with Restore. Deleting an environment asks first.
@@ -15,6 +16,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 
 import { ApiError } from '../../../api/client';
+import { useTeamBindings } from '../../../api/gateways';
 import { logoUrl } from '../../../api/logos';
 import type { Team } from '../../../api/teams';
 import {
@@ -41,6 +43,7 @@ import { PageHeader } from '../../../ui/PageHeader';
 import { TabPanel, Tabs } from '../../../ui/Tabs';
 import { useToast } from '../../../ui/toastContext';
 import { ProjectSecretsPanel } from '../ProjectSecretsPanel';
+import { ObservationPanel } from './ObservationPanel';
 import { LogoDialog } from './LogoDialog';
 import { ObservationSourceCell } from './ObservationSource';
 import { projectTeamLabel } from './projectTeam';
@@ -67,6 +70,9 @@ export function ProjectDetail({
   projects: UseQueryResult<Project[]>;
   teams: Team[];
 }) {
+  const { hasPermission, hasGlobalPermission } = useAuth();
+  // Who can read bindings: the rule of GET /gateway-bindings.
+  const canSeeBindings = hasPermission('gateway.bind') || hasGlobalPermission('gateway.list');
   const [params, setParams] = useSearchParams();
   const project = projects.data?.find((p) => p.id === projectId);
   const crumbs = [{ label: 'Projects', to: '/admin/projects' }, { label: project?.name ?? 'Project' }];
@@ -105,10 +111,11 @@ export function ProjectDetail({
     );
   }
 
-  const tab = params.get('tab') === 'secrets' ? 'secrets' : 'environments';
+  const asked = params.get('tab');
+  const tab = asked === 'secrets' || (asked === 'observation' && canSeeBindings) ? asked : 'environments';
   const setTab = (t: string) => {
     const next = new URLSearchParams(params);
-    if (t === 'secrets') next.set('tab', 'secrets');
+    if (t !== 'environments') next.set('tab', t);
     else next.delete('tab');
     setParams(next, { replace: true });
   };
@@ -119,10 +126,12 @@ export function ProjectDetail({
       <div className="mt-3">
         <Header project={project} teams={teams} />
       </div>
-      <Counts project={project} tab={tab} setTab={setTab} />
+      <Counts project={project} tab={tab} setTab={setTab} showObservation={canSeeBindings} />
       <div className="mt-5">
         <TabPanel idPrefix="project" value={tab}>
-          {tab === 'environments' ? <EnvironmentsPanel project={project} /> : <ProjectSecretsPanel project={project} />}
+          {tab === 'environments' && <EnvironmentsPanel project={project} />}
+          {tab === 'secrets' && <ProjectSecretsPanel project={project} />}
+          {tab === 'observation' && <ObservationPanel project={project} />}
         </TabPanel>
       </div>
     </div>
@@ -180,10 +189,23 @@ function Header({ project, teams }: { project: Project; teams: Team[] }) {
   );
 }
 
-function Counts({ project, tab, setTab }: { project: Project; tab: string; setTab: (t: string) => void }) {
+function Counts({
+  project,
+  tab,
+  setTab,
+  showObservation,
+}: {
+  project: Project;
+  tab: string;
+  setTab: (t: string) => void;
+  showObservation: boolean;
+}) {
   // Same query keys as the panels, so these are shared, not extra calls.
   const envs = useEnvironmentsForProject(project.id);
   const bindings = useProjectSecrets(project.id);
+  const observed = useTeamBindings({ project_id: project.id }, showObservation);
+  // Only the first page is loaded, so a longer list shows no count.
+  const observedCount = observed.data && !observed.hasNextPage ? observed.data.pages.flatMap((p) => p.items ?? []).length : undefined;
   return (
     <Tabs
       label={`${project.name} sections`}
@@ -193,6 +215,7 @@ function Counts({ project, tab, setTab }: { project: Project; tab: string; setTa
       tabs={[
         { id: 'environments', label: 'Environments', count: envs.data?.length },
         { id: 'secrets', label: 'Secrets', count: bindings.data?.length },
+        ...(showObservation ? [{ id: 'observation', label: 'Observation', count: observedCount }] : []),
       ]}
     />
   );
