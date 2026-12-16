@@ -27,7 +27,7 @@ import { Button } from '../ui/Button';
 import { Drawer } from '../ui/Drawer';
 import { Field, Input, Select } from '../ui/Field';
 
-const PROVIDER_TYPES = ['vault', 'aws-sm', 'gcp-sm', 'azure-kv'];
+const PROVIDER_TYPES = ['vault', 'aws-sm', 'gcp-sm', 'azure-kv', 'kubernetes'];
 const PAIR = /^[^\s:,]+:[^\s,]+$/;
 
 export function DiscoverDrawer({ onClose }: { onClose: () => void }) {
