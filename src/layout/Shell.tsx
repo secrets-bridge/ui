@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 
 import { useAuth } from '../auth/AuthContext';
 import { roleLabelFor } from '../auth/roleLabel';
@@ -414,50 +414,49 @@ function NavGroup({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/**
+ * Who is signed in, as one card at the foot of the sidebar: the person
+ * (opens the profile) and the theme, then sign out; the build below
+ * it. One border and one inset for the whole block. Without a second
+ * factor, a nudge sits above it.
+ */
 function SidebarFooter({ onSignOut }: { onSignOut: () => void }) {
   const { identity } = useAuth();
-  const navigate = useNavigate();
   if (!identity) return null;
   return (
     <div className="flex flex-col gap-2.5 pt-2">
-      {identity.mfa_enrolled ? (
-        <button
-          type="button"
-          onClick={() => navigate('/me/mfa')}
-          className="flex items-center gap-2 rounded-sm px-2.5 text-left text-caption text-muted hover:text-ink hover:underline"
-        >
-          <span aria-hidden="true" className="h-[9px] w-[9px] shrink-0 bg-ok" />
-          Second factor on
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={() => navigate('/me/mfa')}
+      {!identity.mfa_enrolled && (
+        <Link
+          to="/me/mfa"
           className="w-full rounded-lg border border-accent-line bg-accent-soft px-2.5 py-2 text-left text-[13px] leading-[19px] text-ink hover:underline"
         >
           <span className="font-semibold">Add a second factor.</span> Approving and revealing need one.
-        </button>
+        </Link>
       )}
 
-      <div className="grid grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-lg border border-border p-2.5">
-        <Avatar name={identity.display_name} size="sm" />
-        <button
-          type="button"
-          onClick={() => navigate('/me')}
-          className="flex min-w-0 flex-col rounded-sm text-left hover:underline"
-          title="Your profile"
-        >
-          <span className="truncate text-[13.5px] font-semibold leading-[18px] text-ink">{identity.display_name}</span>
-          <span className="truncate font-mono text-mono-small text-muted">{roleLabelFor(identity.permissions)}</span>
-        </button>
-        <ThemeToggle />
+      <div className="rounded-lg border border-border bg-surface">
+        <div className="grid grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-2.5 p-2.5">
+          <Avatar name={identity.display_name} size="sm" />
+          <Link to="/me" className="flex min-w-0 flex-col rounded-sm hover:underline" title="Your profile">
+            <span className="truncate text-[13.5px] font-semibold leading-[18px] text-ink">{identity.display_name}</span>
+            <span className="truncate font-mono text-mono-small text-muted">{roleLabelFor(identity.permissions)}</span>
+          </Link>
+          <ThemeToggle />
+        </div>
+
+        <div className="border-t border-rule p-1">
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="flex min-h-8 w-full items-center rounded-md px-1.5 text-left text-[13px] leading-[18px] text-muted hover:bg-hover hover:text-ink max-md:min-h-(--control-touch)"
+          >
+            Sign out
+          </button>
+        </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 whitespace-nowrap px-2.5">
+      <div>
         <VersionChip />
-        <button type="button" onClick={onSignOut} className="text-caption text-muted hover:text-ink hover:underline">
-          Sign out
-        </button>
       </div>
     </div>
   );
