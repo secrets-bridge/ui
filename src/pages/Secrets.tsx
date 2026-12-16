@@ -40,7 +40,7 @@ import { ToneStatus } from '../ui/Status';
 import { DiscoverDrawer } from './DiscoverDrawer';
 
 const LIMIT = 200;
-const PROVIDERS = ['vault', 'aws-sm', 'gcp-sm', 'azure-kv'];
+const PROVIDERS = ['vault', 'aws-sm', 'gcp-sm', 'azure-kv', 'kubernetes'];
 
 export function Secrets() {
   const { hasPermission } = useAuth();

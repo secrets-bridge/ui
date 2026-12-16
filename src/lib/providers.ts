@@ -4,6 +4,7 @@ const LABELS: Record<string, string> = {
   'aws-sm': 'AWS Secrets Manager',
   'gcp-sm': 'GCP Secret Manager',
   'azure-kv': 'Azure Key Vault',
+  kubernetes: 'Kubernetes Secret',
 };
 
 export function providerLabel(type: string | undefined): string {
