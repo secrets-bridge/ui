@@ -113,7 +113,10 @@ export interface EnrollCommandInput {
 /** `secrets-bridge-agent enroll`, token on stdin, bundle piped into the chosen store. */
 export function enrollCommand({ endpoint, connection, cluster, name, store, path }: EnrollCommandInput): string {
   const out = sink(store, path, connection);
-  const region = connection.type === 'aws-sm' ? scopeString(connection, 'region') : undefined;
+  const region =
+    connection.type === 'aws-sm' || connection.type === 'aws-ps'
+      ? scopeString(connection, 'region')
+      : undefined;
   const flags = [
     `--cp-endpoint ${installValue(endpoint, '<control-plane-url>')}`,
     '--token-file -',
@@ -202,27 +205,77 @@ export function externalSecretManifest(path: string): string {
   ].join('\n');
 }
 
+/**
+ * The vault URL for the agent chart. azure-kv scope may carry vaultName
+ * or vaultURL; the chart and the connector both take the URL, so a name
+ * is expanded to the public Key Vault form.
+ */
+function azureVaultURL(connection: ProviderConnection): string {
+  const url = scopeString(connection, 'vaultURL');
+  if (url) return url;
+  const name = scopeString(connection, 'vaultName');
+  return name ? `https://${name}.vault.azure.net/` : '';
+}
+
 /** The agent chart, reading its identity from the existing Secret. No token, key or credential in any value. */
 export function helmInstallCommand(connection: ProviderConnection, cluster: string, endpoint: string): string {
   const str = (k: string) => scopeString(connection, k);
   const opt = (key: string, k: string, placeholder: string) => (str(k) ? [`${key}=${installValue(str(k), placeholder)}`] : []);
-  const provider: string[] =
-    connection.type === 'vault'
-      ? [
-          'providers.vault.enabled=true',
-          `providers.vault.addr=${installValue(str('address'), '<vault-address>')}`,
-          ...opt('providers.vault.namespace', 'namespace', '<vault-namespace>'),
-          ...opt('providers.vault.kvMount', 'mount', '<kv-mount>'),
-          ...opt('providers.vault.kvPrefix', 'kvPrefix', '<kv-prefix>'),
-          'providers.vault.kubernetesRole=<vault-role>',
-        ]
-      : connection.type === 'aws-sm'
-        ? [
-            'providers.awsSecretsManager.enabled=true',
-            `providers.awsSecretsManager.region=${installValue(str('region'), '<aws-region>')}`,
-            ...opt('providers.awsSecretsManager.endpoint', 'endpoint', '<aws-endpoint>'),
-          ]
-        : [];
+  // One entry per provider type. A chain of ternaries fell through to []
+  // for anything it did not name, so gcp-sm, azure-kv and kubernetes
+  // produced an install command with no provider settings at all: a
+  // pasted command that starts an agent which cannot reach anything.
+  //
+  // Scope keys and chart values do not always share a name. gcp-sm holds
+  // projectID in scope and sets providers.gcpSecretManager.project, and
+  // azure-kv may hold either vaultName or vaultURL while the chart takes
+  // only the URL.
+  const providerSets: Record<string, () => string[]> = {
+    vault: () => [
+      'providers.vault.enabled=true',
+      `providers.vault.addr=${installValue(str('address'), '<vault-address>')}`,
+      ...opt('providers.vault.namespace', 'namespace', '<vault-namespace>'),
+      ...opt('providers.vault.kvMount', 'mount', '<kv-mount>'),
+      ...opt('providers.vault.kvPrefix', 'kvPrefix', '<kv-prefix>'),
+      'providers.vault.kubernetesRole=<vault-role>',
+    ],
+    'aws-sm': () => [
+      'providers.awsSecretsManager.enabled=true',
+      `providers.awsSecretsManager.region=${installValue(str('region'), '<aws-region>')}`,
+      ...opt('providers.awsSecretsManager.endpoint', 'endpoint', '<aws-endpoint>'),
+    ],
+    'aws-ps': () => [
+      'providers.awsParameterStore.enabled=true',
+      `providers.awsParameterStore.region=${installValue(str('region'), '<aws-region>')}`,
+      // The chart refuses to render without this, because it is the
+      // enumeration boundary rather than a convenience.
+      `providers.awsParameterStore.pathPrefix=${installValue(str('pathPrefix'), '<path-prefix>')}`,
+      ...opt('providers.awsParameterStore.roleArn', 'roleArn', '<aws-role-arn>'),
+      ...opt('providers.awsParameterStore.endpoint', 'endpoint', '<ssm-endpoint>'),
+      ...opt('providers.awsParameterStore.tier', 'tier', '<tier>'),
+      ...opt('providers.awsParameterStore.kmsKeyID', 'kmsKeyID', '<kms-key-id>'),
+    ],
+    'gcp-sm': () => [
+      'providers.gcpSecretManager.enabled=true',
+      `providers.gcpSecretManager.project=${installValue(str('projectID'), '<gcp-project>')}`,
+      ...opt('providers.gcpSecretManager.location', 'location', '<gcp-location>'),
+      ...opt('providers.gcpSecretManager.endpoint', 'endpoint', '<gcp-endpoint>'),
+    ],
+    'azure-kv': () => [
+      'providers.azureKeyVault.enabled=true',
+      `providers.azureKeyVault.vaultURL=${installValue(azureVaultURL(connection), '<vault-url>')}`,
+      ...opt('providers.azureKeyVault.tenantID', 'tenantID', '<tenant-id>'),
+      ...opt('providers.azureKeyVault.clientID', 'clientID', '<client-id>'),
+    ],
+    kubernetes: () => [
+      'providers.kubernetes.enabled=true',
+      ...opt('providers.kubernetes.namespace', 'namespace', '<namespace>'),
+      ...(str('namespaceAllowlist')
+        ? [`providers.kubernetes.namespaceAllowlist={${str('namespaceAllowlist')}}`]
+        : []),
+    ],
+  };
+  const provider: string[] = providerSets[connection.type]?.() ?? [];
   const sets = [
     `cp.endpoint=${installValue(endpoint, '<control-plane-url>')}`,
     `clusterName=${installValue(cluster, '<cluster-name>')}`,

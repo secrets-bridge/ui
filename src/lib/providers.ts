@@ -2,6 +2,7 @@
 const LABELS: Record<string, string> = {
   vault: 'HashiCorp Vault',
   'aws-sm': 'AWS Secrets Manager',
+  'aws-ps': 'AWS Parameter Store',
   'gcp-sm': 'GCP Secret Manager',
   'azure-kv': 'Azure Key Vault',
   kubernetes: 'Kubernetes Secret',

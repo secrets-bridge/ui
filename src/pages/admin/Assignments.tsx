@@ -45,7 +45,7 @@ import { Person } from './people/Person';
 import { PersonPicker } from './people/PersonPicker';
 import { buildIndentedTeams, errorText } from './roles/format';
 
-const PROVIDER_TYPES = ['vault', 'aws-sm', 'gcp-sm', 'azure-kv', 'kubernetes'];
+const PROVIDER_TYPES = ['vault', 'aws-sm', 'aws-ps', 'gcp-sm', 'azure-kv', 'kubernetes'];
 const SCOPE_LABEL: Record<string, string> = {
   project_id: 'Project',
   team_id: 'Team',

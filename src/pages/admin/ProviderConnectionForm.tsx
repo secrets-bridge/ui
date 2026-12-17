@@ -34,7 +34,7 @@ import { providerLabel } from '../../lib/providers';
 import { Banner } from '../../ui/Banner';
 import { Field, Input, Select, Textarea } from '../../ui/Field';
 
-const PROVIDER_TYPES = ['vault', 'aws-sm', 'azure-kv', 'gcp-sm', 'kubernetes'] as const;
+const PROVIDER_TYPES = ['vault', 'aws-sm', 'aws-ps', 'azure-kv', 'gcp-sm', 'kubernetes'] as const;
 
 /**
  * Scope keys per provider type. These MIRROR `scopeShapes` in the api's
@@ -49,6 +49,13 @@ const SCOPE_KEYS: Record<
 > = {
   vault: { required: ['address', 'mount'], optional: ['namespace', 'kvPrefix'] },
   'aws-sm': { required: ['region'], optional: ['roleArn', 'endpoint'] },
+  // pathPrefix is the enumeration boundary, not a convenience: without
+  // one a list reaches every parameter in the account, so the connector,
+  // the agent resolver and the chart all require it.
+  'aws-ps': {
+    required: ['region', 'pathPrefix'],
+    optional: ['roleArn', 'endpoint', 'tier', 'kmsKeyID'],
+  },
   // Either names the vault. The connector takes vaultURL; vaultName
   // predates it and stored rows carry it.
   'azure-kv': { required: [], oneOf: ['vaultName', 'vaultURL'], optional: ['tenantID', 'clientID'] },
