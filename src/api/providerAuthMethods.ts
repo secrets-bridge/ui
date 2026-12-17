@@ -27,6 +27,8 @@
 
 export const PROVIDER_AUTH_METHODS: Record<string, readonly string[]> = {
   'aws-sm': ['default', 'assume_role'],
+  // Same SDK credential chain as aws-sm.
+  'aws-ps': ['default', 'assume_role'],
   vault: ['token', 'kubernetes'],
   'gcp-sm': ['default', 'service_account'],
   'azure-kv': ['default', 'service_principal'],

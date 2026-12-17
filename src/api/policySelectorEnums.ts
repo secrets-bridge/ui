@@ -22,6 +22,7 @@
 
 export const POLICY_SELECTOR_PROVIDER_TYPES = [
   'aws-sm',
+  'aws-ps',
   'vault',
   'gcp-sm',
   'azure-kv',
