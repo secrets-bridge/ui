@@ -43,25 +43,45 @@ const PROVIDER_TYPES = ['vault', 'aws-sm', 'azure-kv', 'gcp-sm', 'kubernetes'] a
  * operators straight into a 400. Keys are case-sensitive server-side
  * (projectID, tenantID).
  */
-const SCOPE_KEYS: Record<string, { required: string[]; optional: string[] }> = {
+const SCOPE_KEYS: Record<
+  string,
+  { required: string[]; optional: string[]; oneOf?: string[] }
+> = {
   vault: { required: ['address', 'mount'], optional: ['namespace', 'kvPrefix'] },
   'aws-sm': { required: ['region'], optional: ['roleArn', 'endpoint'] },
-  'azure-kv': { required: ['vaultName'], optional: ['tenantID'] },
-  'gcp-sm': { required: ['projectID'], optional: ['endpoint'] },
-  kubernetes: { required: ['context'], optional: ['namespace'] },
+  // Either names the vault. The connector takes vaultURL; vaultName
+  // predates it and stored rows carry it.
+  'azure-kv': { required: [], oneOf: ['vaultName', 'vaultURL'], optional: ['tenantID', 'clientID'] },
+  'gcp-sm': { required: ['projectID'], optional: ['location', 'endpoint'] },
+  // Either names the namespaces the agent may reach. `context` is kept
+  // because stored rows carry it, but it is a kubeconfig concept and the
+  // connector is in-cluster only, so the form no longer asks for it.
+  kubernetes: {
+    required: [],
+    oneOf: ['namespace', 'namespaceAllowlist'],
+    optional: ['context'],
+  },
 };
 
 function scopeHint(type: string): string {
   const keys = SCOPE_KEYS[type];
   if (!keys) return 'A JSON object of connection details for this provider.';
-  const all = [...keys.required, ...keys.optional.map((k) => `${k} (optional)`)];
+  const all = [
+    ...keys.required,
+    ...(keys.oneOf?.length ? [`${keys.oneOf.join(' or ')} (one of)`] : []),
+    ...keys.optional.map((k) => `${k} (optional)`),
+  ];
   return `Keys for ${providerLabel(type)}: ${all.join(', ')}.`;
 }
 
 /** Scope JSON with the required keys for `type`, empty values. */
 function scopeTemplate(type: string): string {
-  const required = SCOPE_KEYS[type]?.required ?? [];
-  return JSON.stringify(Object.fromEntries(required.map((k) => [k, ''])), null, 2);
+  const shape = SCOPE_KEYS[type];
+  const keys = [...(shape?.required ?? [])];
+  // Seed the first either/or candidate so the template is a usable
+  // starting point rather than an empty object the backend rejects.
+  if (shape?.oneOf?.length) keys.push(shape.oneOf[0]);
+  return JSON.stringify(Object.fromEntries(keys.map((k) => [k, ''])), null, 2);
 }
 
 /** True when the scope text is still blank, `{}` or an untouched template. */

@@ -30,7 +30,9 @@ export const PROVIDER_AUTH_METHODS: Record<string, readonly string[]> = {
   vault: ['token', 'kubernetes'],
   'gcp-sm': ['default', 'service_account'],
   'azure-kv': ['default', 'service_principal'],
-  kubernetes: ['in_cluster', 'kubeconfig'],
+  // The connector refuses the kubeconfig key outright, so offering it
+  // only led an operator to a job that fails at the agent (api#362).
+  kubernetes: ['in_cluster'],
 };
 
 /** Allowed auth methods for a provider type; empty when unknown. */
