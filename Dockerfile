@@ -47,7 +47,7 @@ ENV SB_BUILD_GIT_SHA=$SB_BUILD_GIT_SHA
 RUN npm run build
 
 # ─────────────────────────────────────────────────────────────────
-FROM nginx:1.30-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3 AS serve
+FROM nginx:1.30-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce AS serve
 
 # Replace the default config with our SPA-aware one (history-mode
 # fallback + cache strategy + security headers). See nginx/nginx.conf.
