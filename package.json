@@ -12,7 +12,7 @@
     "e2e": "PLAYWRIGHT_NO_COPY_PROMPT=1 playwright test -c e2e/playwright.config.ts"
   },
   "dependencies": {
-    "@fontsource/bricolage-grotesque": "^5.3.2",
+    "@fontsource/bricolage-grotesque": "^6.0.2",
     "@fontsource/geist": "^5.3.1",
     "@fontsource/geist-mono": "^5.3.1",
     "@hookform/resolvers": "^7.0.26",
